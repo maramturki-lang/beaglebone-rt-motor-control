@@ -1,0 +1,12 @@
+# essai      : std_fifo_stress
+# date       : 2026-11-16 18:41:14
+# noyau      : 6.12.111-bone73 | #1 PREEMPT Sat Oct  3 22:27:47 UTC 2026
+# politique  : fifo (priorite 80)
+# charge     : stress
+# commande   : cyclictest -m -q -p 80 --policy=fifo -i 1000 -l 300000 -h 20000 --histfile=/home/debian/benchmark_rt/results/std_fifo_stress.hist
+# gouverneur : performance  frequence : 1000000 kHz
+# cpuidle    : state0 WFI desactive=0
+# cpuidle    : state1 mpu_gate desactive=0
+# uptime     :  18:41:14 up  1:10,  2 users,  load average: 124.43, 142.52, 141.72
+# /dev/cpu_dma_latency set to 0us
+# code retour cyclictest : 0

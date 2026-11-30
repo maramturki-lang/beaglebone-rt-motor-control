@@ -1,0 +1,29 @@
+# binaires produits par make (compilation croisee sur le PC)
+build/
+
+# compilation des modules noyau (faite sur la carte)
+*.o
+*.ko
+*.mod
+*.mod.c
+.*.cmd
+.module-common.o
+Module.symvers
+modules.order
+
+# overlay compile (dtc, sur la carte)
+*.dtbo
+
+# LaTeX
+*.aux
+*.log
+*.out
+*.toc
+
+# Python / editeurs
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+*.swp
+*~

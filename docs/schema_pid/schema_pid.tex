@@ -1,0 +1,87 @@
+% schema_pid.tex - boucle ouverte puis boucle fermee (PID) de la maquette moteur
+% Compiler : pdflatex schema_pid.tex
+\documentclass[border=8pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+
+\definecolor{bleu}{HTML}{2A78D6}
+\definecolor{orange}{HTML}{EB6834}
+\definecolor{gris}{HTML}{52514E}
+
+\tikzset{
+  bloc/.style={draw=gris, rounded corners=2pt, fill=white, minimum height=11mm,
+               minimum width=21mm, align=center, font=\small},
+  sum/.style={draw=gris, circle, minimum size=6mm, inner sep=0pt, fill=white},
+  fl/.style={-{Stealth[length=2.2mm]}, thick, draw=gris},
+  ret/.style={-{Stealth[length=2.2mm]}, thick, draw=orange},
+  zone/.style={draw=#1, dashed, rounded corners=4pt, inner sep=5pt},
+  lab/.style={font=\scriptsize, text=gris, align=center},
+  titre/.style={font=\bfseries\normalsize, anchor=west}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=7mm and 11mm]
+
+% ===================== (a) BOUCLE OUVERTE =====================
+\node[titre] (ta) at (0,0) {(a) Étape 12 -- boucle ouverte (sans PID) : on caractérise le système};
+
+\node[bloc, below=6mm of ta.south west, anchor=north west] (pot) {Potentiomètre\\{\scriptsize AIN3 (P9\_38)}};
+\node[bloc, right=of pot] (ff)  {Table\\\texttt{inter\_lin}\\{\scriptsize vitesse $\to$ PWM}};
+\node[bloc, right=of ff]  (pwm) {PWM 10 ms\\{\scriptsize P9\_14}};
+\node[bloc, right=of pwm] (pont){Pont en H};
+\node[bloc, right=of pont](mot) {Moteur\\Pittman};
+\node[bloc, right=of mot] (enc) {Encodeur\\{\scriptsize P9\_11 $\to$ module}};
+\node[bloc, right=of enc, fill=bleu!8] (aff) {Mesure $T$\\\texttt{/proc/SpeedM\_dev}\\{\scriptsize affichée, \textbf{non utilisée}}};
+
+\draw[fl] (pot) -- node[lab, above]{$T_c$} (ff);
+\draw[fl] (ff) -- node[lab, above]{$u_0$} (pwm);
+\draw[fl] (pwm) -- (pont);
+\draw[fl] (pont) -- (mot);
+\draw[fl] (mot) -- node[lab, above]{rotation} (enc);
+\draw[fl] (enc) -- (aff);
+
+\node[lab, below=3mm of pont, text width=118mm] (na)
+ {Sans retour, toute perturbation (charge, frottement, tension) change la vitesse et rien ne la corrige.\\
+  \textbf{Mais c'est indispensable d'abord} : on vérifie le câblage, le sens, l'unité de $T$,
+  la zone morte ($u<21{,}6\,\%$) et on mesure la réponse $T(u)$ $\Rightarrow$ base pour régler le PID.};
+
+% ===================== (b) BOUCLE FERMEE =====================
+\node[titre] (tb) at ($(ta.west |- na.south)+(0,-9mm)$)
+ {(b) Étape 13 -- boucle fermée : anticipation + PID (période de boucle 100 ms, SCHED\_FIFO)};
+
+\node[bloc, below=24mm of tb.south west, anchor=north west] (pot2) {Potentiomètre\\{\scriptsize consigne $T_c$}};
+\node[sum, right=10mm of pot2] (s1) {};
+\node[font=\scriptsize] at ($(s1)+(-3.5mm,2.5mm)$) {$+$};
+\node[font=\scriptsize] at ($(s1)+(2.5mm,-3.5mm)$) {$-$};
+\node[bloc, right=16mm of s1, fill=orange!10] (pid) {PID\\{\scriptsize $K_p e + K_i\!\int\! e + K_d\,\dot e$}};
+\node[sum, right=12mm of pid] (s2) {};
+\node[font=\scriptsize] at ($(s2)+(-3.5mm,2.5mm)$) {$+$};
+\node[font=\scriptsize] at ($(s2)+(-2.5mm,-4mm)$) {$+$};
+\node[bloc, right=10mm of s2] (sat) {Bornes\\\texttt{setMotorSpeed}\\{\scriptsize 2,16--10 ms}};
+\node[bloc, right=of sat] (sys) {PWM + pont\\+ moteur};
+\node[bloc, right=of sys] (enc2) {Encodeur\\+ module};
+
+\node[bloc, above=5mm of pid] (ff2) {Anticipation\\\texttt{inter\_lin}($T_c$)};
+
+\draw[fl] (pot2) -- (s1);
+\draw[fl] (s1) -- node[lab, above]{$e=T_c-T$} (pid);
+\draw[fl] (pid) -- node[lab, above]{$\Delta u$} (s2);
+\draw[fl] (pot2.north) |- (ff2.west);
+\draw[fl] (ff2.east) -| node[lab, above, pos=0.25]{$u_0$} (s2.north);
+\draw[fl] (s2) -- node[lab, above]{$u$} (sat);
+\draw[fl] (sat) -- (sys);
+\draw[fl] (sys) -- node[lab, above]{rotation} (enc2);
+\draw[ret] (enc2.south) -- ++(0,-9mm) -| node[lab, below, pos=0.25, text=orange]
+  {retour : période mesurée $T$ (\texttt{/proc/SpeedM\_dev})} (s1.south);
+
+\node[lab, below=13mm of sat, text width=118mm]
+ {L'anticipation donne directement la bonne commande d'après la table (mesurée en (a)) ;
+  le PID ne corrige que l'écart restant $\Rightarrow$ gains faibles, réglage plus facile et plus stable.\\
+  Réglage : $K_p$ seul $\to$ ajouter $K_i$ (supprime l'erreur statique) $\to$ $K_d$ si dépassement.
+  Anti-emballement de l'intégrale quand $u$ est borné.};
+
+\end{tikzpicture}
+\end{document}

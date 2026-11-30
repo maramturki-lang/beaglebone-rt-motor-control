@@ -1,0 +1,5 @@
+# configuration max_std max_rt
+fifo_idle 272 86
+fifo_stress 1519 102
+other_idle 1199 7085
+other_stress 239457 74107

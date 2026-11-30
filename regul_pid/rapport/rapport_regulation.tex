@@ -1,0 +1,109 @@
+% rapport_regulation.tex - resume (2 pages) de la regulation de vitesse de la maquette
+% Compiler (dans regul_pid/rapport) : pdflatex rapport_regulation.tex
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{amsmath}
+\usepackage[a4paper,margin=1.4cm,top=1.2cm,bottom=1.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{caption}
+\graphicspath{{../plots/}}
+\captionsetup{font=small,labelfont=bf,skip=2pt}
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.1cm}Régulation de vitesse de la maquette moteur\\sur BeagleBone Black (Linux PREEMPT\_RT)}
+\author{Eya Badri, Maram Turki -- Projet systèmes embarqués temps réel}
+\date{\vspace{-0.7cm}}
+
+\begin{document}
+\maketitle
+
+\section*{1. Maquette et chaîne de commande}
+Moteur Pittman entraînant une grande roue par une courroie crantée S2M180. Une carte d'interface,
+enfichée sur les broches P9\_1 à P9\_16, relie la maquette à la BeagleBone. Câblage identifié par la mesure
+(aucun fil débranché) : \textbf{potentiomètre} sur AIN3 (P9\_38, plage 5--4094),
+\textbf{encodeur à deux voies} sur P9\_11 (A) et P9\_13 (B), \textbf{PWM} sur P9\_14 vers le pont en H
+(la PWM seule suffit, le sens est câblé). Le signal d'encodeur reçu est très divisé
+($\approx$0,8 impulsion par tour moteur, mesuré à la main, imprécis) : la vitesse est donc exprimée en
+\textbf{impulsions par seconde (Hz)}. La table vitesse $\to$ PWM de l'an dernier (50 points) est en µs et couvre
+20,9 à 86,1 Hz.
+
+\textbf{Logiciel} (\texttt{regul\_pid}) : \textbf{un seul thread SCHED\_FIFO 80} réveillé toutes les
+\textbf{100 ms} en temps absolu (\texttt{clock\_nanosleep}). À chaque tour : lecture de la consigne (ADC),
+de la mesure (module noyau \texttt{pwm\_duty} v2.3 : période entre deux fronts, horodatée en interruption,
+veille CPU bloquée), calcul $u = u_0(\text{table}) + K_p e + K_i \!\int\! e$, PWM de 10 ms bornée.
+Aucune écriture de fichier dans le thread temps réel : les mesures sont écrites en CSV à la fin.
+Gains retenus : $K_p = 20\,000$, $K_i = 300\,000$ (ns de PWM par Hz), $K_d = 0$ : le moteur répond en
+0,1--0,2 s, plus vite que la boucle, un terme dérivé n'apporterait que du bruit.
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabular}{llll}
+\toprule
+Essai & Boucle ouverte & \textbf{PI} & Figure\\
+\midrule
+Erreur en régime établi (moy. / max) & $-$1,26 / 1,86 Hz & \textbf{+0,05 / 0,46 Hz} & 1\\
+Dépassement démarrage / redémarrage & -- & v1 : +30 / +55 \% $\to$ \textbf{v3 : +2 / +1 \%} & 2\\
+Perturbation $-$1 ms de PWM (40 Hz) & $-$10 Hz tant qu'elle dure & \textbf{retour à 40$\pm$1 Hz en 1,1 s} & 3\\
+Freinage manuel de la poulie (25 Hz) & chute à 12--18 Hz & \textbf{PWM 2,8 $\to$ 4,9 ms, retour à 25 Hz} & 4\\
+\midrule
+Sous charge : retard max de la boucle & SCHED\_OTHER : 459 ms & \textbf{SCHED\_FIFO : 97 µs} & 5\\
+\bottomrule
+\end{tabular}
+\caption{Synthèse des essais (un essai par configuration, 30/11/2026). Vitesses en impulsions d'encodeur par seconde. Sous charge : 155/202 réveils en retard de plus de 1 ms en SCHED\_OTHER, aucun en SCHED\_FIFO.}
+\end{table}
+
+\vspace{-2mm}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\linewidth]{1_potentiometre_bo_vs_pi.png}\hfill
+\includegraphics[width=0.49\linewidth]{2_demarrage_pi_v1_vs_v3.png}
+\caption{\textbf{(1) Consigne au potentiomètre.} En boucle ouverte la vitesse reste $\approx$1,3 Hz
+sous la consigne ; le PI la rejoint. \textbf{(2) Démarrage.} La v1 dépassait de 30 à 55 \% car, sans
+impulsion encore reçue, la mesure vaut 0 et l'erreur (toute la consigne) gonflait P et I en une boucle. Corrigé
+en v2 (pas de P/I sans mesure valide) puis v3 (la première période après un arrêt, qui couvre tout l'arrêt, est ignorée).}
+\end{figure}
+
+\newpage
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\linewidth]{3_perturbation_simulee.png}\hfill
+\includegraphics[width=0.49\linewidth]{4_freinage_manuel.png}
+\caption{\textbf{(3) Perturbation simulée} : 1 ms de PWM retirée après le régulateur entre 8 et 14 s
+(reproductible). Boucle ouverte : $-$10 Hz en permanence. PI : le terme intégral augmente la commande
+d'$\approx$1 ms et la vitesse revient à 40 Hz en 1,1 s ; à la fin, dépassement à $\approx$48 Hz pendant
+$\approx$1,5 s, le temps que l'intégrale redescende. \textbf{(4) Freinage manuel} de la poulie : même
+comportement, plus agité car la pression de la main varie (les passages à 0 correspondent à une poulie presque bloquée).}
+\end{figure}
+
+\vspace{-3mm}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{5_charge_temps_reel_vs_normal.png}
+\caption{\textbf{(5) Même PI sous charge, boucle temps réel ou non.} En SCHED\_FIFO, la boucle se réveille
+toutes les 100 ms avec moins de 97 µs de retard (cohérent avec le benchmark cyclictest). En SCHED\_OTHER,
+les retards atteignent 459 ms : la boucle saute jusqu'à 4 corrections d'affilée.}
+\end{figure}
+
+\vspace{-3mm}
+\section*{2. Conclusions}
+\begin{itemize}\itemsep0pt
+\item \textbf{La régulation fonctionne} : le PI supprime l'erreur permanente, démarre sans à-coup après
+correction, et compense une perturbation en $\approx$1 s.
+\item \textbf{Le temps réel garantit le rythme de la boucle} : moins de 100 µs de retard sous charge, contre
+des centaines de ms pour un programme normal. Ici, la vitesse reste proche de la consigne même sans temps réel,
+car le moteur est stable par lui-même à charge constante : c'est face à une perturbation qu'une correction
+en retard de 0,4 s devient pénalisante.
+\item \textbf{Les mesures ont guidé chaque correction} : les deux défauts de démarrage ont été trouvés en lisant
+les CSV, et corrigés un par un.
+\item \textbf{Limites} : un seul essai par configuration ; conversion en tr/min imprécise (impulsions par tour
+mesurées à la main) ; une seule direction de rotation (voie B de l'encodeur inutilisée) ; dépassement de fin de
+perturbation, réductible au prix d'un réglage plus agressif.
+\end{itemize}
+
+\end{document}
