@@ -17,7 +17,7 @@ Projet de systèmes embarqués temps réel (ENIT, 2026). Il couvre quatre partie
 | **Vidéo de démonstration** | [`docs/video/demo_regulation_bbb.mp4`](docs/video/demo_regulation_bbb.mp4) (2 min 22) |
 | **Chaîne de compilation** | GCC 15.2 `arm-none-linux-gnueabihf` (compilation croisée depuis un PC Linux x86_64) |
 
-![Maquette](docs/images/maquette_dessus.jpg)
+![Maquette moteur pilotée par la BeagleBone Black](docs/images/maquette_vue_ensemble.jpg)
 
 ---
 
