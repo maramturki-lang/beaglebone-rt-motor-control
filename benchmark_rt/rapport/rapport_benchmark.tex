@@ -1,0 +1,108 @@
+% rapport_benchmark.tex - resume (2 pages) du benchmark temps reel cyclictest
+% Compiler (dans benchmark_rt/rapport) : pdflatex rapport_benchmark.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=1.5cm,top=1.3cm,bottom=1.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{textcomp}
+\graphicspath{{../plots/}}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.2cm}Benchmark temps réel de la BeagleBone Black :\\noyau standard vs PREEMPT\_RT}
+\author{Eya Badri, Maram Turki -- Projet systèmes embarqués temps réel}
+\date{\vspace{-0.6cm}}
+
+\begin{document}
+\maketitle
+
+\section*{1. Objectif et méthode}
+Avant d'évaluer nos programmes (chaîne timer--GPIO--ADC--PWM, module noyau, maquette moteur),
+on mesure ce que la \textbf{plateforme} est capable de garantir. L'outil de référence
+\texttt{cyclictest} réveille un thread toutes les 1\,ms et mesure son \textbf{retard de réveil}
+(latence). Deux facteurs sont comparés séparément :
+le \textbf{noyau} (même version 6.12.111 : \texttt{6.12.111-bone73} standard vs
+\texttt{6.12.111-bone-rt-r73} PREEMPT\_RT) et la \textbf{politique} du thread (\texttt{SCHED\_OTHER}, programme
+normal, vs \texttt{SCHED\_FIFO} priorité 80), \textbf{au repos} puis \textbf{sous charge}
+(\texttt{hackbench} : 160 processus, + écritures synchrones continues sur le disque de la carte).
+Soit 8 essais de 300\,000 réveils, gouverneur CPU \texttt{performance} (1\,GHz).
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Noyau standard}} & \multicolumn{3}{c}{\textbf{PREEMPT\_RT}}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Configuration & moy. & P99,99 & \textbf{max} & moy. & P99,99 & \textbf{max}\\
+\midrule
+SCHED\_FIFO, repos   & 15\,\textmu s & 55\,\textmu s  & 272\,\textmu s  & 15\,\textmu s & 37\,\textmu s & 86\,\textmu s\\
+SCHED\_FIFO, charge  & 54\,\textmu s & 129\,\textmu s & 1\,519\,\textmu s & 46\,\textmu s & 87\,\textmu s & \textbf{102\,\textmu s}\\
+SCHED\_OTHER, repos  & 68\,\textmu s & 267\,\textmu s & 1,2\,ms & 78\,\textmu s & 3,3\,ms & 7,1\,ms\\
+SCHED\_OTHER, charge & 10,9\,ms & $>$20\,ms & 239\,ms & 821\,\textmu s & $>$20\,ms & 74\,ms\\
+\bottomrule
+\end{tabular}
+\caption{Latence de réveil des 8 essais. En temps réel, c'est le \textbf{pire cas} (P99,99 et max) qui compte, pas la moyenne.}
+\end{table}
+
+\section*{2. Résultat principal}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{comparaison_std_rt.png}
+\caption{\textbf{Standard (gris) vs PREEMPT\_RT (bleu).} (a) Distribution des latences sous charge
+(échelles log) : en SCHED\_FIFO, la courbe RT s'arrête net avant 110\,\textmu s, alors que la
+courbe standard garde une traîne jusqu'à 1,5\,ms. (b) Latence maximale de chaque configuration :
+sous charge, PREEMPT\_RT + SCHED\_FIFO la \textbf{divise par 15}. Résultat plus robuste qu'un
+maximum isolé : sur 300\,000 réveils en SCHED\_FIFO sous charge, 121 dépassent 100\,\textmu s en
+standard contre 1 en PREEMPT\_RT.}
+\end{figure}
+
+\newpage
+\section*{3. Détail par noyau}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.58\linewidth]{synthese_rt.png}
+\caption{\textbf{Noyau PREEMPT\_RT.} Les deux courbes SCHED\_FIFO (bleu) restent étroites et
+bornées, même sous charge (max 102\,\textmu s). En SCHED\_OTHER (orange), la traîne dépasse
+la période de 1\,ms et atteint 74\,ms : \textbf{le noyau RT seul ne suffit pas}.}
+\end{figure}
+\vspace{-4mm}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.58\linewidth]{synthese_std.png}
+\caption{\textbf{Noyau standard.} Même en SCHED\_FIFO, des pics jusqu'à 1,5\,ms apparaissent
+sous charge. En SCHED\_OTHER, 13\,\% des réveils dépassent 20\,ms (max 239\,ms) :
+l'essai a duré une heure au lieu de 5 minutes, faute de tenir la période.}
+\end{figure}
+
+\vspace{-3mm}
+\section*{4. Conclusions et améliorations prévues}
+\begin{itemize}\itemsep1pt
+\item \textbf{Il faut les deux} : noyau PREEMPT\_RT \emph{et} tâche SCHED\_FIFO. Sous charge, le
+noyau RT améliore aussi SCHED\_OTHER (moyenne 10,9\,ms $\to$ 821\,\textmu s) sans borner le pire cas
+(74\,ms). Au repos, SCHED\_OTHER est moins bon sur RT (7,1\,ms contre 1,2\,ms) ; cause probable, non
+vérifiée : les interruptions y sont traitées par des threads temps réel prioritaires.
+\item \textbf{Référence obtenue} : $\approx$100\,\textmu s de pire latence de réveil sous charge pour un
+thread SCHED\_FIFO (veille CPU bloquée). Les écarts de 3--4\,ms mesurés dans \texttt{pthread\_\allowbreak TIM\_\allowbreak ADC\_\allowbreak PWM\_\allowbreak FF} ne
+s'expliquent donc pas par l'ordonnancement de la plateforme. \textbf{Hypothèse à tester} : le timer
+\texttt{SIGEV\_THREAD} $\Rightarrow$ le remplacer par un thread périodique \texttt{clock\_nanosleep} en
+temps absolu, puis refaire la même mesure (30\,s, même charge qu'avant) pour comparer avant/après.
+\item \textbf{Module noyau} \texttt{pwm\_duty} : rendre automatiques les réglages déjà validés
+(thread d'IRQ prioritaire, veille \texttt{mpu\_gate} bloquée via \texttt{cpu\_latency\_qos}),
+puis horodater dans l'interruption matérielle pour supprimer les pics résiduels.
+\item \textbf{Maquette moteur} : boucle de régulation PID en SCHED\_FIFO sur noyau RT ; une période
+de 100\,ms laisse une marge de trois ordres de grandeur sur la latence mesurée.
+\item \textbf{Limites} : 5\,min et un seul essai par configuration (un maximum est un événement rare),
+une seule carte, charge arbitraire. \texttt{cyclictest} bloque la veille profonde du CPU
+(\texttt{cpu\_dma\_latency}\,=\,0), donc le coût de sortie de veille n'est pas inclus. Essai
+complémentaire sans ce blocage (\texttt{--laptop}, RT, SCHED\_FIFO, repos) : moyenne 93\,\textmu s et
+max 363\,\textmu s, contre 15\,\textmu s et 86\,\textmu s : ce coût est mesurable.
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,12 @@
+# essai      : std_fifo_idle
+# date       : 2026-11-16 17:38:21
+# noyau      : 6.12.111-bone73 | #1 PREEMPT Sat Oct  3 22:27:47 UTC 2026
+# politique  : fifo (priorite 80)
+# charge     : idle
+# commande   : cyclictest -m -q -p 80 --policy=fifo -i 1000 -l 300000 -h 20000 --histfile=/home/debian/benchmark_rt/results/std_fifo_idle.hist
+# gouverneur : performance  frequence : 1000000 kHz
+# cpuidle    : state0 WFI desactive=0
+# cpuidle    : state1 mpu_gate desactive=0
+# uptime     :  17:38:21 up 7 min,  2 users,  load average: 0.00, 0.30, 0.25
+# /dev/cpu_dma_latency set to 0us
+# code retour cyclictest : 0

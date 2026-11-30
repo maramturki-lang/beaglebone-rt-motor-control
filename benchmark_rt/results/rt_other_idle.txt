@@ -1,0 +1,12 @@
+# essai      : rt_other_idle
+# date       : 2026-11-16 16:51:52
+# noyau      : 6.12.111-bone-rt-r73 | #1 PREEMPT_RT Sat Oct  3 22:42:16 UTC 2026
+# politique  : other (priorite 0)
+# charge     : idle
+# commande   : cyclictest -m -q -p 0 --policy=other -i 1000 -l 300000 -h 20000 --histfile=/home/debian/benchmark_rt/results/rt_other_idle.hist
+# gouverneur : performance  frequence : 1000000 kHz
+# cpuidle    : state0 WFI desactive=0
+# cpuidle    : state1 mpu_gate desactive=0
+# uptime     :  16:51:52 up 14 min,  2 users,  load average: 0.04, 0.14, 0.20
+# /dev/cpu_dma_latency set to 0us
+# code retour cyclictest : 0

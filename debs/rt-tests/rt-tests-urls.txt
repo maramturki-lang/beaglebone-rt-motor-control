@@ -1,0 +1,2 @@
+http://deb.debian.org/debian/pool/main/n/numactl/libnuma1_2.0.16-1_armhf.deb
+http://deb.debian.org/debian/pool/main/r/rt-tests/rt-tests_2.4-1_armhf.deb
